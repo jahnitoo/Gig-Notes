@@ -443,6 +443,113 @@ h2 {
   background: transparent;
 }
 
+/* ---------- Tonalité (bloc de Key Shift) ---------- */
+.shift {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.shift-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+}
+.shift-val {
+  width: 150px;
+  text-align: right;
+  font: 700 22px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.shift-val small {
+  font: 500 12px/1 var(--font-body);
+  color: var(--muted);
+}
+.shift-ctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shift-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.shift-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -2px;
+  font: 500 10px/1 var(--font-mono);
+  color: var(--muted);
+}
+.shift-head .shift-key {
+  margin-left: 6px;
+  font: 500 14px/1 var(--font-mono);
+  color: var(--muted);
+}
+.shift-head .shift-key b {
+  color: var(--accent);
+}
+.pill.shift-reset {
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* ---------- SafeSlider (Holy Pitch!) ---------- */
+.safe-slider {
+  position: relative;
+  height: 32px;
+  margin: 0 11px;
+  touch-action: pan-y;
+}
+.safe-track {
+  position: absolute;
+  left: -11px;
+  right: -11px;
+  top: 13px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.safe-fill {
+  position: absolute;
+  left: -11px;
+  top: 13px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.safe-thumb {
+  position: absolute;
+  top: 5px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgba(255, 176, 59, 0.18);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.safe-thumb:active {
+  cursor: grabbing;
+  box-shadow: 0 0 0 8px rgba(255, 176, 59, 0.25);
+}
+
+.arrow {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
 /* ---------- Édition ---------- */
 .field {
   width: 100%;

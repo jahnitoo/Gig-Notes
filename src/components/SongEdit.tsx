@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chordName, type Cursor } from "../lib/chords";
 import { duplicateSection, move, NAME_MAX, newSection, REPEAT_MAX, sectionToReuse, TITLE_MAX, type Section, type Song } from "../lib/library";
+import { loadShift, semitones, shiftLabel } from "../lib/transpose";
 import { AutoText } from "./AutoText";
 import { BarGrid } from "./BarGrid";
 import { ChordSheet } from "./ChordSheet";
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: Props) {
+  const [shift] = useState(() => loadShift(song.id));
   const [organize, setOrganize] = useState(false);
   const [lyrics, setLyrics] = useState(false);
   const [cursor, setCursor] = useState<Cursor>({ index: 0, slot: 0, insert: true });
@@ -94,6 +96,12 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
           Modifier l’ordre
         </button>
       </div>
+
+      {shift !== 0 && song.sections.length > 0 && (
+        <p className="hint" data-testid="shift-note">
+          Vous modifiez la grille d’origine. En lecture, elle s’affiche à {shiftLabel(shift)} {semitones(shift)}.
+        </p>
+      )}
 
       {organize && song.sections.length > 0 ? (
         <Organizer
