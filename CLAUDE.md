@@ -17,7 +17,7 @@ Mes applications partagent un document d'expérience commun : « XP pour créati
 - **Relire le document juste avant d'écrire** : une autre session a pu le modifier.
 - **Aucun secret dans le document** : ni mot de passe, ni clé d'API, ni jeton.
 - Si les outils Claude Docs ne sont pas disponibles dans la session : le dire à l'utilisateur et lui donner le texte à ajouter, section par section, prêt à coller.
-- Dernière capitalisation : 22/12/2026, v0.1.0 incluse.
+- Dernière capitalisation : 22/12/2026, v0.2.0 incluse.
 
 ## Stack
 - Vite 5 + React 18 + TypeScript strict, versions exactes. Un seul `index.html` (`vite-plugin-singlefile`), polices comprises (`@fontsource-variable`, sous-ensemble latin).
@@ -27,27 +27,34 @@ Mes applications partagent un document d'expérience commun : « XP pour créati
 
 ## Architecture
 - `src/lib/chords.ts` (pur) : accord `{ root, quality, bass }`, mesure = 1 ou 2 accords, curseur de saisie (`putChord`, `removeChord`, `nextBar`). Une mesure n'existe jamais vide : elle est créée au premier accord choisi.
-- `src/lib/library.ts` : modèle, lecture vérifiée et bornée, duplication, déplacement, export / import, fusion, empreinte de sauvegarde.
+- `src/lib/library.ts` : modèle, lecture vérifiée et bornée, duplication, déplacement, export, plan d'import (`planImport`, `applyImport`), reprise d'accords (`sectionToReuse`), empreinte de sauvegarde.
 - `src/App.tsx` : bibliothèque (écrite à chaque changement), navigation, menu. L'écran courant vit dans `history.state` : retour Android et rechargement marchent sans code de plus.
 - `src/components/` : `SongView` (lecture, aucun champ), `SongEdit`, `BarGrid`, `ChordSheet` (clavier d'accords), `Organizer` (liste + barre d'actions fixe, pour les morceaux et les sections), `BackupPanel`, `AutoText`.
 - Clés localStorage : `gignotes.library.v1`, `gignotes.library.illisible` (contenu illisible mis de côté), `gignotes.backup.v1` (date et empreinte du dernier export), `gignotes.prefs.v1`.
 - Format d'export : `{ app: "gig-notes", version: 1, exported, songs }`. Changer le modèle = garder la lecture des anciens fichiers et monter `FILE_VERSION` si une ancienne appli ne sait plus les lire.
 
-## Choix produit (v0.1.0)
+## Choix produit (v0.2.0)
 Décidés par l'utilisateur :
 - Lecture et édition séparées, bouton « Modifier ».
 - Accords en saisie structurée, deux accords possibles dans une même mesure.
 - Paroles : un seul bloc par morceau, collé en entier, replié ; un bouton l'ouvre.
 - Hors ligne et installation sur l'écran d'accueil.
 - Enregistrement automatique, export et réimport de toute la bibliothèque.
+- Import : jamais de remplacement global (option « Remplacer » retirée en v0.2.0). Un morceau déjà présent en version différente demande un choix : « La mienne », « Du fichier », « Les deux ». Nouveaux et identiques passent sans question.
+- Ajouter une section d'un nom déjà utilisé reprend ses accords (copie, sans lien ensuite), avec « Garder » ou « Vider » ; modifier vaut validation.
 
 Choisis par Claude, à confirmer à l'usage :
 - 15 types d'accords, basse (C/G), N.C. ; répétitions ×1 à ×16 par section.
-- Import : « Fusionner » (la version la plus récente gagne) ou « Remplacer » (avec confirmation).
+- Import, choix présélectionné : la version la plus récente pour une même fiche (même identifiant) ; « Les deux » pour un homonyme (même titre, même artiste ou artiste absent d'un côté, sans casse ni accents). La copie importée porte « (importé) ».
+- Import tout ou rien : si le stockage refuse l'écriture, rien ne change à l'écran non plus.
+- Reprise d'accords : la dernière section du même nom qui a des accords, numéro ignoré (« Verse 2 » reprend « Verse »). Ni le commentaire ni les répétitions ne sont repris.
 - Un nouveau morceau quitté sans rien saisir est retiré.
 - Nouveau morceau placé en haut de la liste.
 
 Pistes NON décidées, à ne pas coder sans accord : transposition ; setlists ; passage direct au morceau suivant ; défilement automatique ; import d'une progression de Key Shift ; partage d'un seul morceau ; plus de deux accords par mesure.
+
+## Données des utilisateurs
+Un déploiement ne touche pas au localStorage. Le risque vient d'un changement de format. Avant la première version qui change le modèle (pas fait à ce jour) : test qui relit une vraie bibliothèque de la version précédente, copie automatique avant conversion, refus d'écrire sur des données venues d'une version plus récente (la copie hors ligne peut être ancienne, et elle perd les champs qu'elle ne connaît pas).
 
 ## Façon de travailler
 - Une version semver par livraison, commit en français (ce qui change + comment c'est testé), push sur `main`, vérifier le run GitHub Actions.

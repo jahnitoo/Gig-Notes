@@ -40,6 +40,15 @@ export const newSong = (now = Date.now()): Song => ({ id: newId(), title: "", ar
 export const isBlank = (s: Song) => ![s.title, s.artist, s.lyrics, s.notes].some((t) => t.trim()) && s.sections.length === 0;
 export const songTitle = (s: Song) => s.title.trim() || "Sans titre";
 
+/** « Verse 2 » et « verse » sont le même type de section. */
+const sectionKind = (name: string) => normalize(name).replace(/ ?\d+$/, "");
+
+/** Dernière section du même nom qui contient des accords : la source d'une reprise. */
+export function sectionToReuse(sections: Section[], name: string, exceptId = ""): Section | undefined {
+  const kind = sectionKind(name);
+  return kind ? sections.filter((s) => s.id !== exceptId && s.bars.length > 0 && sectionKind(s.name) === kind).pop() : undefined;
+}
+
 export function duplicateSection(s: Section): Section {
   return { ...s, id: newId() };
 }
@@ -157,30 +166,94 @@ export function parseFile(content: string): ParsedFile {
   return songs.length ? { ok: true, songs } : { ok: false, error: "Ce fichier ne contient aucun morceau." };
 }
 
-export interface MergeResult {
-  songs: Song[];
-  added: number;
-  updated: number;
-  kept: number;
+/** Texte comparable : sans casse, accents, ponctuation ni espaces en trop. */
+export const normalize = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Ce qui diffère entre deux versions, en mots. Les identifiants et les dates ne comptent pas. */
+export function differences(a: Song, b: Song): string[] {
+  const bare = (s: Song) => JSON.stringify(s.sections.map((x) => [x.name, x.repeat, x.bars, x.comment]));
+  const out: string[] = [];
+  if (a.title !== b.title) out.push("titre");
+  if (a.artist !== b.artist) out.push("artiste");
+  if (bare(a) !== bare(b)) out.push("accords et sections");
+  if (a.notes !== b.notes) out.push("notes");
+  if (a.lyrics !== b.lyrics) out.push("paroles");
+  return out;
 }
 
-/** Fusion : l'ordre actuel est gardé, les morceaux inconnus vont à la fin, la version la plus récente gagne. */
-export function mergeSongs(current: Song[], incoming: Song[]): MergeResult {
-  const byId = new Map(incoming.map((s) => [s.id, s]));
-  let updated = 0;
-  let kept = 0;
-  const songs = current.map((s) => {
-    const other = byId.get(s.id);
-    if (!other) return s;
-    byId.delete(s.id);
-    if (other.updated > s.updated) {
-      updated++;
-      return other;
+/** Même titre, et même artiste ou artiste non renseigné d'un côté. */
+function namesake(a: Song, b: Song): boolean {
+  const title = normalize(a.title);
+  if (!title || title !== normalize(b.title)) return false;
+  const [x, y] = [normalize(a.artist), normalize(b.artist)];
+  return !x || !y || x === y;
+}
+
+export type Choice = "mine" | "theirs" | "both";
+
+export interface Conflict {
+  mine: Song;
+  theirs: Song;
+  /** true : même fiche (même identifiant) ; false : fiche saisie à part, même titre et même artiste. */
+  same: boolean;
+  /** Choix proposé : le plus récent pour une même fiche, les deux pour un homonyme (rien ne se perd). */
+  suggested: Choice;
+  diff: string[];
+}
+
+export interface ImportPlan {
+  fresh: Song[];
+  identical: number;
+  conflicts: Conflict[];
+}
+
+export function planImport(current: Song[], incoming: Song[]): ImportPlan {
+  const plan: ImportPlan = { fresh: [], identical: 0, conflicts: [] };
+  const byId = new Map(current.map((s) => [s.id, s]));
+  // Un morceau de l'utilisateur n'est jamais l'enjeu de deux choix à la fois.
+  const taken = new Set(incoming.map((s) => s.id).filter((id) => byId.has(id)));
+  for (const theirs of incoming) {
+    const own = byId.get(theirs.id);
+    if (own) {
+      const diff = differences(own, theirs);
+      if (own.updated === theirs.updated || diff.length === 0) plan.identical++;
+      else plan.conflicts.push({ mine: own, theirs, same: true, suggested: theirs.updated > own.updated ? "theirs" : "mine", diff });
+      continue;
     }
-    kept++;
-    return s;
+    const alike = current.filter((s) => namesake(s, theirs));
+    if (alike.some((s) => differences(s, theirs).length === 0)) {
+      plan.identical++;
+      continue;
+    }
+    const mine = alike.find((s) => !taken.has(s.id));
+    if (mine) {
+      taken.add(mine.id);
+      plan.conflicts.push({ mine, theirs, same: false, suggested: "both", diff: differences(mine, theirs) });
+    } else plan.fresh.push(theirs);
+  }
+  return plan;
+}
+
+const IMPORTED = " (importé)";
+
+/** Ordre actuel gardé ; « les deux » place la version du fichier juste sous la sienne ; les nouveaux vont à la fin. */
+export function applyImport(current: Song[], plan: ImportPlan, choices: Record<string, Choice>): Song[] {
+  const byMine = new Map(plan.conflicts.map((c) => [c.mine.id, c]));
+  const songs = current.flatMap((s) => {
+    const c = byMine.get(s.id);
+    const choice = c && (choices[c.theirs.id] ?? c.suggested);
+    if (!c || choice === "mine") return [s];
+    if (choice === "theirs") return [c.theirs];
+    const title = songTitle(c.theirs).slice(0, LIMITS.title - IMPORTED.length) + IMPORTED;
+    return [s, { ...c.theirs, id: c.same ? newId() : c.theirs.id, title }];
   });
-  return { songs: [...songs, ...byId.values()], added: byId.size, updated, kept };
+  return [...songs, ...plan.fresh];
 }
 
 // ---------- Suivi de la sauvegarde ----------

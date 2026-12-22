@@ -1,7 +1,7 @@
 // Édition : chaque changement est enregistré aussitôt par le parent.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chordName, type Cursor } from "../lib/chords";
-import { duplicateSection, move, NAME_MAX, newSection, REPEAT_MAX, TITLE_MAX, type Section, type Song } from "../lib/library";
+import { duplicateSection, move, NAME_MAX, newSection, REPEAT_MAX, sectionToReuse, TITLE_MAX, type Section, type Song } from "../lib/library";
 import { AutoText } from "./AutoText";
 import { BarGrid } from "./BarGrid";
 import { ChordSheet } from "./ChordSheet";
@@ -28,6 +28,10 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
   const [lyrics, setLyrics] = useState(false);
   const [cursor, setCursor] = useState<Cursor>({ index: 0, slot: 0, insert: true });
   const [added, setAdded] = useState<string | null>(null);
+  /** Sections dont les accords viennent d'être repris d'une autre, tant que la reprise n'est pas validée. */
+  const [reused, setReused] = useState<Record<string, string>>({});
+  const forget = (id: string) => setReused(({ [id]: _, ...rest }) => rest);
+  const nameAtFocus = useRef("");
   const cards = useRef(new Map<string, HTMLElement>());
 
   const setSection = (id: string, patch: Partial<Section>) => onChange({ sections: song.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
@@ -52,8 +56,22 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
 
   const add = (name: string) => {
     const s = newSection(name);
+    const from = sectionToReuse(song.sections, name);
+    if (from) {
+      s.bars = from.bars;
+      setReused({ ...reused, [s.id]: from.name });
+    }
     onChange({ sections: [...song.sections, s] });
     setAdded(s.id);
+  };
+
+  /** Nom tapé à la main (« Autre nom… ») : même reprise, si la section est encore vide. */
+  const reuseByName = (s: Section) => {
+    if (s.bars.length || s.name === nameAtFocus.current) return;
+    const from = sectionToReuse(song.sections, s.name, s.id);
+    if (!from) return;
+    setSection(s.id, { bars: from.bars });
+    setReused({ ...reused, [s.id]: from.name });
   };
 
   return (
@@ -99,7 +117,7 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
               }}
             >
               <div className="sec-head">
-                <input className="field name" value={s.name} maxLength={NAME_MAX} onChange={(e) => setSection(s.id, { name: e.target.value })} placeholder="Nom de la section" aria-label="Nom de la section" data-testid="in-section" />
+                <input className="field name" value={s.name} maxLength={NAME_MAX} onChange={(e) => setSection(s.id, { name: e.target.value })} onFocus={() => (nameAtFocus.current = s.name)} onBlur={() => reuseByName(s)} placeholder="Nom de la section" aria-label="Nom de la section" data-testid="in-section" />
                 <div className="stepper" role="group" aria-label="Répétitions">
                   <button disabled={s.repeat <= 1} onClick={() => setSection(s.id, { repeat: s.repeat - 1 })} aria-label="Une fois de moins">
                     −
@@ -110,6 +128,26 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
                   </button>
                 </div>
               </div>
+              {reused[s.id] !== undefined && s.bars.length > 0 && (
+                <div className="reuse" role="status" data-testid="reuse">
+                  <span>Accords repris de « {reused[s.id]} ». Touchez une mesure pour la modifier.</span>
+                  <div className="two">
+                    <button className="pill on" onClick={() => forget(s.id)} data-testid="reuse-ok">
+                      Garder
+                    </button>
+                    <button
+                      className="pill"
+                      onClick={() => {
+                        setSection(s.id, { bars: [] });
+                        forget(s.id);
+                      }}
+                      data-testid="reuse-clear"
+                    >
+                      Vider
+                    </button>
+                  </div>
+                </div>
+              )}
               <BarGrid
                 bars={s.bars}
                 active={sheet?.sectionId === s.id ? cursor : undefined}
@@ -144,7 +182,10 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
       {sheet && target && (
         <>
           <div className="sheet-space" />
-          <ChordSheet title={target.name} bars={target.bars} cursor={cursor} onCursor={setCursor} onBars={(bars) => setSection(target.id, { bars })} onClose={onCloseSheet} />
+          <ChordSheet title={target.name} bars={target.bars} cursor={cursor} onCursor={setCursor} onBars={(bars) => {
+              setSection(target.id, { bars });
+              forget(target.id); // modifier vaut validation
+            }} onClose={onCloseSheet} />
         </>
       )}
     </>

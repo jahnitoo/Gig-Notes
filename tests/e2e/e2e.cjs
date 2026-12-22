@@ -112,8 +112,31 @@ const step = (s) => console.log("ok", s);
   assert.strictEqual(await t("lyrics").textContent(), LY);
   step("rechargement, lecture, paroles repliées puis ouvertes");
 
+  // Un deuxième Verse reprend les accords du premier, sans lien entre les deux ensuite.
+  await tap("edit", "add-Verse");
+  assert.deepStrictEqual(await bars(2), await bars(0));
+  assert.match(await t("reuse").textContent(), /repris de « Verse »/);
+  await layout("reprise");
+  await shot("8-reprise");
+  await t("section").nth(2).getByTestId("bar").first().click();
+  await tap("note-E", "sheet-close");
+  assert.strictEqual(await t("reuse").count(), 0, "modifier vaut validation");
+  assert.deepStrictEqual([(await bars(2))[0], (await bars(0))[0]], ["Em7", "Am7"]);
+  await tap("add-Verse", "reuse-clear");
+  assert.deepStrictEqual(await bars(3), []);
+  await t("in-section").nth(3).fill("Refrain final 2");
+  await t("in-notes").focus();
+  assert.deepStrictEqual(await bars(3), ["C"], "nom tapé à la main");
+  await tap("reuse-ok");
+  assert.strictEqual(await t("reuse").count(), 0);
+  step("reprise des accords d'une section");
+  await tap("organize-sections");
+  for (const _ of [3, 2]) {
+    await t("org-item").nth(_).click();
+    await tap("org-del");
+  }
+
   // Sections : organiser.
-  await tap("edit", "organize-sections");
   await t("org-item").nth(1).click();
   await tap("org-up", "org-dup");
   assert.deepStrictEqual(await t("org-item").locator(".lib-name").allTextContents(), ["Refrain final", "Refrain final", "Verse"]);
@@ -153,19 +176,44 @@ const step = (s) => console.log("ok", s);
   await page.reload();
   assert.deepStrictEqual(await titles(), []);
   await t("file").setInputFiles(file);
-  await tap("merge");
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=song]").length === 4);
+  assert.strictEqual(await t("backup-status").textContent(), "à jour");
   assert.strictEqual(await page.evaluate(() => localStorage["gignotes.library.v1"]), before, "réimport identique");
   await t("file").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{oups") });
   await page.waitForFunction(() => document.querySelector("[data-testid=backup-msg]")?.textContent.includes("pas un export"));
-  dialogs = [];
+  const msg = (x) => page.waitForFunction((y) => document.querySelector("[data-testid=backup-msg]")?.textContent.includes(y), x);
   await t("file").setInputFiles(file);
-  await tap("replace");
-  assert.strictEqual(dialogs.length, 1);
-  assert.strictEqual(await t("backup-status").textContent(), "à jour");
+  await msg("4 inchangés");
   await layout("menu");
   await page.evaluate(() => scrollTo(0, 0));
   await shot("6-menu");
   step("export, effacement, réimport identique, fichier invalide refusé");
+
+  // Fichier d'un autre musicien : une fiche plus récente, un homonyme, un nouveau.
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  const base = data.songs[0];
+  const band = (songs) => ({ name: "groupe.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...data, songs })) });
+  const groupe = band([{ ...base, notes: "Capo 2", updated: base.updated + 60000 }, { ...base, id: "autre", title: "b", artist: "", notes: "vu autrement" }, { ...base, id: "neuf", title: "Neuf" }]);
+  await t("file").setInputFiles(groupe);
+  await t("import").waitFor();
+  assert.strictEqual(await t("conflict").count(), 2);
+  assert.deepStrictEqual(await page.locator(".seg-btn.on").allTextContents(), ["Du fichier", "Les deux"]);
+  await layout("choix à l'import");
+  await shot("7-import");
+  // Pas de place : rien ne change, et aucun message de réussite.
+  const intact = await page.evaluate(() => localStorage["gignotes.library.v1"]);
+  await page.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("quota"); }; });
+  await tap("import-go");
+  await msg("rien n’a été importé");
+  assert.deepStrictEqual(await titles(), ["Autumn Leaves", "D", "C", "B"]);
+  await page.evaluate(() => (Storage.prototype.setItem = window.__set));
+  assert.strictEqual(await page.evaluate(() => localStorage["gignotes.library.v1"]), intact);
+  await t("file").setInputFiles(groupe);
+  await t("conflict").first().getByTestId("pick-mine").click();
+  await tap("import-go");
+  await msg("2 ajoutés, 1 inchangé");
+  assert.deepStrictEqual(await titles(), ["Autumn Leaves", "D", "C", "B", "b (importé)", "Neuf"]);
+  step("import : choix par morceau, manque de place refusé en entier");
 
   // Deux fenêtres : la première suit ce que l'autre écrit.
   const p2 = await ctx.newPage();

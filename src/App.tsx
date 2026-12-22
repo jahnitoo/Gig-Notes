@@ -30,6 +30,12 @@ export function App() {
     setSongs(next);
     setSaveError(!saveLibrary(next));
   }, []);
+  /** Import : tout ou rien. Si le stockage refuse, la bibliothèque reste celle d'avant, à l'écran aussi. */
+  const commitImport = (next: Song[]): boolean => {
+    if (!saveLibrary(next)) return false;
+    commit(next);
+    return true;
+  };
   const update = (id: string, patch: Partial<Song>) => commit(songsRef.current.map((s) => (s.id === id ? { ...s, ...patch, updated: Date.now() } : s)));
 
   // Deux fenêtres ouvertes (appli installée + onglet) : reprendre ce que l'autre vient d'écrire, sinon on l'écraserait.
@@ -197,7 +203,7 @@ export function App() {
               <span className="lib-sub">{sub(s)}</span>
             </button>
           ))}
-          <BackupPanel songs={songs} onSongs={commit} />
+          <BackupPanel songs={songs} onImport={commitImport} />
           <section className="panel">
             <h2>Réglages</h2>
             <label className="set-check">
