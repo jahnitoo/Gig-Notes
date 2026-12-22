@@ -1,0 +1,224 @@
+// Parcours complet dans Chromium, gabarit Galaxy A36 (412 × 780). Lancer après `npm run build`.
+const { chromium } = require("playwright");
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const ROOT = path.join(__dirname, "../..");
+const OUT = path.join(__dirname, "out");
+fs.mkdirSync(OUT, { recursive: true });
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+// Servi sous /Gig-Notes/ comme sur GitHub Pages : vérifie les chemins relatifs et la portée du service worker.
+let delay = 0;
+const server = http.createServer((q, r) => {
+  const rel = new URL(q.url, "http://x").pathname.replace(/^\/Gig-Notes\//, "") || "index.html";
+  const f = path.join(ROOT, "dist", rel);
+  setTimeout(() => {
+    if (!fs.existsSync(f)) return r.writeHead(404).end();
+    r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }).end(fs.readFileSync(f));
+  }, delay);
+});
+
+const step = (s) => console.log("ok", s);
+
+(async () => {
+  await new Promise((r) => server.listen(0, r));
+  const URL_ = `http://localhost:${server.address().port}/Gig-Notes/`;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true });
+  ctx.setDefaultTimeout(5000); // échouer vite : tout est local
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  let dialogs = [];
+  page.on("dialog", (d) => (dialogs.push(d.message()), d.accept()));
+  const t = (id) => page.getByTestId(id);
+  const tap = async (...ids) => {
+    for (const id of ids) await t(id).click();
+  };
+  const bars = (n) => t("section").nth(n).getByTestId("bar").evaluateAll((els) => els.map((e) => [...e.querySelectorAll(".bar-chord")].map((x) => x.textContent).join(" ")));
+  const titles = () => t("song").locator(".lib-name").allTextContents();
+  const layout = async (where) => {
+    const r = await page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      small: [...document.querySelectorAll("button")].filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.textContent + b.offsetWidth + "x" + b.offsetHeight),
+      spill: [...document.querySelectorAll(".bar-chord")].filter((c) => { const a = c.getBoundingClientRect(), p = c.parentElement.getBoundingClientRect(); return a.left < p.left || a.right > p.right; }).map((c) => c.textContent),
+    }));
+    assert.deepStrictEqual(r, { over: 0, small: [], spill: [] }, where);
+  };
+  const shot = (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) });
+
+  await page.goto(URL_);
+  await layout("menu vide");
+  await shot("1-menu-vide");
+
+  // Un nouveau morceau quitté vide ne laisse rien.
+  await tap("new", "back", "back");
+  assert.deepStrictEqual(await titles(), []);
+  step("morceau vide non gardé");
+
+  await tap("new");
+  await t("in-title").fill("Autumn Leaves");
+  await t("in-artist").fill("Joseph Kosma");
+  await tap("add-Verse", "add-bar");
+  const sheetTop = () => t("sheet").evaluate((e) => e.getBoundingClientRect().top);
+  const top0 = await sheetTop();
+  await tap("note-A", "q-m7", "next-bar", "note-D", "q-7", "next-bar");
+  await tap("note-G", "q-maj7", "slot-1", "note-C", "q-maj7", "next-bar"); // deux accords dans la mesure 3
+  await tap("note-F", "acc-#", "q-m7b5", "bass", "note-C", "next-bar", "note-B", "acc-b");
+  assert.strictEqual(await sheetTop(), top0, "le clavier ne bouge pas");
+  assert.deepStrictEqual(await bars(0), ["Am7", "D7", "Gmaj7 Cmaj7", "F#m7b5/C", "Bb"]);
+  const vis = await page.evaluate(() => document.querySelector(".bar.on").getBoundingClientRect().bottom <= document.querySelector(".sheet").getBoundingClientRect().top);
+  assert.ok(vis, "mesure en cours visible au-dessus du clavier");
+  await layout("clavier");
+  await shot("2-clavier");
+  step("saisie, deux accords par mesure, basse");
+
+  await t("bar").nth(1).click();
+  await tap("insert-bar", "note-E", "q-m");
+  assert.deepStrictEqual((await bars(0)).slice(0, 3), ["Am7", "Em", "D7"]);
+  await tap("remove-chord");
+  assert.strictEqual((await bars(0)).length, 5);
+  await page.goBack(); // retour Android
+  assert.strictEqual(await t("sheet").count(), 0);
+  assert.strictEqual(await t("in-title").count(), 1, "le retour ferme le clavier, pas l'édition");
+  await t("repeat-up").first().click();
+  await t("in-comment").first().fill("Balais, tout doux");
+  await tap("add-Chorus");
+  await t("section").nth(1).getByTestId("add-bar").click();
+  await tap("note-C", "sheet-close");
+  await t("in-section").nth(1).fill("Refrain final");
+  await t("in-notes").fill("Tempo 120");
+  await tap("lyrics-toggle");
+  const LY = "The falling leaves\n\nDrift by the window\n" + "ligne\n".repeat(60);
+  await t("in-lyrics").fill(LY);
+  await layout("édition");
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot("3-edition");
+  step("insertion, suppression, retour Android, champs");
+
+  // Rechargement en pleine édition : tout est là, sur le même écran.
+  await page.reload();
+  assert.strictEqual(await t("in-title").inputValue(), "Autumn Leaves");
+  await tap("back");
+  assert.strictEqual(await t("title").textContent(), "Autumn Leaves");
+  assert.strictEqual(await t("lyrics").count(), 0, "paroles repliées");
+  assert.strictEqual(await page.locator("input, textarea").count(), 0, "aucun champ en lecture");
+  await layout("lecture");
+  await shot("4-lecture");
+  await tap("lyrics-toggle");
+  assert.strictEqual(await t("lyrics").textContent(), LY);
+  step("rechargement, lecture, paroles repliées puis ouvertes");
+
+  // Sections : organiser.
+  await tap("edit", "organize-sections");
+  await t("org-item").nth(1).click();
+  await tap("org-up", "org-dup");
+  assert.deepStrictEqual(await t("org-item").locator(".lib-name").allTextContents(), ["Refrain final", "Refrain final", "Verse"]);
+  await tap("org-del");
+  assert.ok(dialogs.pop().includes("Refrain final"));
+  assert.strictEqual(await t("org-item").count(), 2);
+  await tap("back", "back");
+
+  // Quatre autres morceaux, puis organiser le menu.
+  for (const n of ["B", "C", "D"]) {
+    await tap("new");
+    await t("in-title").fill(n);
+    await tap("back", "back");
+  }
+  assert.deepStrictEqual(await titles(), ["D", "C", "B", "Autumn Leaves"]);
+  await tap("organize");
+  await t("org-item").nth(3).click();
+  const y0 = (await t("org-up").boundingBox()).y;
+  await tap("org-up", "org-up", "org-up");
+  assert.strictEqual((await t("org-up").boundingBox()).y, y0, "la barre ne bouge pas");
+  await layout("organiser");
+  await shot("5-organiser");
+  await t("org-item").nth(3).click();
+  await tap("org-dup", "org-del", "organize");
+  assert.deepStrictEqual(await titles(), ["Autumn Leaves", "D", "C", "B"]);
+  step("réorganiser, dupliquer, supprimer");
+
+  // Export, effacement, réimport.
+  assert.strictEqual(await t("backup-status").textContent(), "jamais exportée");
+  const [dl] = await Promise.all([page.waitForEvent("download"), tap("export")]);
+  const file = path.join(OUT, "export.json");
+  await dl.saveAs(file);
+  assert.match(dl.suggestedFilename(), /^gig-notes-\d{4}-\d\d-\d\d-\d\dh\d\d\.json$/);
+  assert.strictEqual(await t("backup-status").textContent(), "à jour");
+  const before = await page.evaluate(() => localStorage["gignotes.library.v1"]);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  assert.deepStrictEqual(await titles(), []);
+  await t("file").setInputFiles(file);
+  await tap("merge");
+  assert.strictEqual(await page.evaluate(() => localStorage["gignotes.library.v1"]), before, "réimport identique");
+  await t("file").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{oups") });
+  await page.waitForFunction(() => document.querySelector("[data-testid=backup-msg]")?.textContent.includes("pas un export"));
+  dialogs = [];
+  await t("file").setInputFiles(file);
+  await tap("replace");
+  assert.strictEqual(dialogs.length, 1);
+  assert.strictEqual(await t("backup-status").textContent(), "à jour");
+  await layout("menu");
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot("6-menu");
+  step("export, effacement, réimport identique, fichier invalide refusé");
+
+  // Deux fenêtres : la première suit ce que l'autre écrit.
+  const p2 = await ctx.newPage();
+  await p2.goto(URL_);
+  await p2.getByTestId("new").click();
+  await p2.getByTestId("in-title").fill("Autre fenêtre");
+  await page.waitForFunction(() => document.body.textContent.includes("Autre fenêtre"));
+  await p2.close();
+  step("deux fenêtres synchronisées");
+
+  // Stockage plein.
+  await page.evaluate(() => (Storage.prototype.setItem = () => { throw new Error("quota"); }));
+  await t("song").first().click();
+  await tap("edit");
+  await t("in-title").fill("Trop");
+  assert.strictEqual(await t("saved").textContent(), "Non enregistré");
+  step("stockage plein signalé");
+  await page.goto("about:blank");
+
+  // Bibliothèque illisible : mise de côté, pas écrasée.
+  await page.goto(URL_);
+  await page.evaluate(() => (localStorage["gignotes.library.v1"] = "[{cass"));
+  await page.reload();
+  await page.waitForFunction(() => document.body.textContent.includes("Bibliothèque illisible"));
+  assert.strictEqual(await page.evaluate(() => localStorage["gignotes.library.illisible"]), "[{cass");
+  await page.evaluate((b) => (localStorage["gignotes.library.v1"] = b), before);
+  step("bibliothèque illisible mise de côté");
+
+  // Hors ligne, puis réseau qui rame : serveur coupé pour de vrai (setOffline ne touche pas le service worker partout).
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  delay = 20000;
+  let t0 = Date.now();
+  await page.reload();
+  await t("song").first().waitFor();
+  const slow = Date.now() - t0;
+  assert.ok(slow < 4000, `réseau lent : ${slow} ms`);
+  server.closeAllConnections();
+  server.close();
+  await page.goto("about:blank");
+  t0 = Date.now();
+  await page.goto(URL_);
+  await t("song").first().waitFor();
+  assert.deepStrictEqual((await titles())[0], "Autumn Leaves");
+  assert.ok(await page.evaluate(() => document.fonts.load('16px "Space Grotesk Variable"').then((f) => f.length === 1)));
+  step(`hors ligne (${Date.now() - t0} ms), réseau lent (${slow} ms)`);
+
+  const real = errors.filter((e) => !/Failed to load resource|ERR_/.test(e));
+  assert.deepStrictEqual(real, []);
+  await browser.close();
+  console.log("Tout est vert.");
+  process.exit(0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
