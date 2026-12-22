@@ -151,14 +151,9 @@ export function App() {
             )}
           </button>
           {editing ? (
-            <>
-              <span className={`saved${saveError ? " bad" : ""}`} data-testid="saved">
-                {saveError ? "Non enregistré" : "Enregistré"}
-              </span>
-              <button className="pill on" disabled={!!nav.sheet} onClick={() => document.getElementById("ajout-section")?.scrollIntoView({ block: "center" })} data-testid="go-add">
-                + Section
-              </button>
-            </>
+            <span className={`saved${saveError ? " bad" : ""}`} data-testid="saved">
+              {saveError ? "Non enregistré" : "Enregistré"}
+            </span>
           ) : (
             <button className="pill" onClick={() => push({ screen: "edit", id: song.id })} data-testid="edit">
               Modifier la grille

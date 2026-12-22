@@ -475,6 +475,9 @@ h2 {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+.pill.del {
+  align-self: flex-end;
+}
 .stepper {
   flex: none;
   display: flex;

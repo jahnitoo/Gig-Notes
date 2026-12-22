@@ -1,7 +1,7 @@
 {
   "name": "gig-notes",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Gig Notes : fiches de morceaux (accords par section, notes, paroles) pour les répétitions et les concerts",
   "scripts": {

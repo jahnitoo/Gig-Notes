@@ -119,9 +119,8 @@ const step = (s) => console.log("ok", s);
   await tap("edit");
   await layout("édition, en-tête");
   assert.strictEqual((await t("back").textContent()).trim(), "◀ Retour");
-  await tap("go-add"); // raccourci toujours visible en haut
-  const ab = await t("add-section").boundingBox();
-  assert.ok(ab.y >= 56 && ab.y + ab.height <= 780, `ajout de section entier à l'écran : ${JSON.stringify(ab)}`);
+  assert.strictEqual(await page.locator(".subbar button").count(), 1, "seul Retour en haut");
+  await t("add-section").scrollIntoViewIfNeeded();
   await shot("9-ajout");
   await tap("add-Verse");
   assert.deepStrictEqual(await bars(2), await bars(0));
@@ -140,11 +139,16 @@ const step = (s) => console.log("ok", s);
   await tap("reuse-ok");
   assert.strictEqual(await t("reuse").count(), 0);
   step("reprise des accords d'une section");
+  // Supprimer une section depuis sa carte, avec confirmation ; clavier d'accords ouvert dessus compris.
+  dialogs = [];
+  await t("del-section").nth(3).click();
+  await t("section").nth(2).getByTestId("bar").first().click();
+  await t("del-section").nth(2).evaluate((b) => b.click());
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=section]").length === 2 && !history.state.nav.sheet);
+  assert.strictEqual(await t("sheet").count(), 0);
+  assert.deepStrictEqual(dialogs, ["Supprimer la section « Refrain final 2 » ?", "Supprimer la section « Verse » ?"]);
+  step("supprimer une section");
   await tap("organize-sections");
-  for (const _ of [3, 2]) {
-    await t("org-item").nth(_).click();
-    await tap("org-del");
-  }
 
   // Sections : organiser.
   await t("org-item").nth(1).click();

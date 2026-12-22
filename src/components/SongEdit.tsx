@@ -65,6 +65,15 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
     setAdded(s.id);
   };
 
+  const remove = (id: string) => {
+    const s = song.sections.find((x) => x.id === id)!;
+    if ((s.bars.length || s.comment.trim()) && !window.confirm(`Supprimer la section « ${s.name || "Section"} » ?`)) return;
+    const sections = song.sections.filter((x) => x.id !== id);
+    onChange({ sections });
+    if (sections.length === 0) setOrganize(false);
+    if (sheet?.sectionId === id) onCloseSheet();
+  };
+
   /** Nom tapé à la main (« Autre nom… ») : même reprise, si la section est encore vide. */
   const reuseByName = (s: Section) => {
     if (s.bars.length || s.name === nameAtFocus.current) return;
@@ -96,13 +105,7 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
             onChange({ sections: [...song.sections.slice(0, i + 1), copy, ...song.sections.slice(i + 1)] });
             return copy.id;
           }}
-          onDelete={(id) => {
-            const s = song.sections.find((x) => x.id === id)!;
-            if ((s.bars.length || s.comment.trim()) && !window.confirm(`Supprimer la section « ${s.name || "Section"} » ?`)) return;
-            const sections = song.sections.filter((x) => x.id !== id);
-            onChange({ sections });
-            if (sections.length === 0) setOrganize(false);
-          }}
+          onDelete={remove}
         />
       ) : (
         <>
@@ -155,12 +158,15 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
                 onAdd={() => (sheet?.sectionId === s.id ? setCursor({ index: s.bars.length, slot: 0, insert: true }) : onOpenSheet({ sectionId: s.id, index: s.bars.length }))}
               />
               <AutoText value={s.comment} onChange={(comment) => setSection(s.id, { comment })} label="Commentaire de la section" placeholder="Commentaire (facultatif)" testid="in-comment" />
+              <button className="pill danger del" onClick={() => remove(s.id)} aria-label={`Supprimer la section ${s.name}`} data-testid="del-section">
+                Supprimer
+              </button>
             </section>
           ))}
         </>
       )}
 
-      <section className="add-sec" id="ajout-section" data-testid="add-section">
+      <section className="add-sec" data-testid="add-section">
         <h2>+ Ajouter une section</h2>
         <div className="quick">
         {QUICK.map((n) => (
