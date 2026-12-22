@@ -17,7 +17,7 @@ Mes applications partagent un document d'expérience commun : « XP pour créati
 - **Relire le document juste avant d'écrire** : une autre session a pu le modifier.
 - **Aucun secret dans le document** : ni mot de passe, ni clé d'API, ni jeton.
 - Si les outils Claude Docs ne sont pas disponibles dans la session : le dire à l'utilisateur et lui donner le texte à ajouter, section par section, prêt à coller.
-- Dernière capitalisation : 22/12/2026, v0.2.0 incluse.
+- Dernière capitalisation : 22/12/2026, v0.3.0 incluse.
 
 ## Stack
 - Vite 5 + React 18 + TypeScript strict, versions exactes. Un seul `index.html` (`vite-plugin-singlefile`), polices comprises (`@fontsource-variable`, sous-ensemble latin).
@@ -33,9 +33,10 @@ Mes applications partagent un document d'expérience commun : « XP pour créati
 - Clés localStorage : `gignotes.library.v1`, `gignotes.library.illisible` (contenu illisible mis de côté), `gignotes.backup.v1` (date et empreinte du dernier export), `gignotes.prefs.v1`.
 - Format d'export : `{ app: "gig-notes", version: 1, exported, songs }`. Changer le modèle = garder la lecture des anciens fichiers et monter `FILE_VERSION` si une ancienne appli ne sait plus les lire.
 
-## Choix produit (v0.2.0)
+## Choix produit (v0.3.0)
 Décidés par l'utilisateur :
-- Lecture et édition séparées, bouton « Modifier ».
+- Lecture et édition séparées. Libellés choisis par l'utilisateur : « Menu » (icône burger), « Modifier la grille », « Retour », « Modifier l'ordre ».
+- « Ajouter une section » doit sauter aux yeux : bloc à bordure ambre sous les sections, et bouton « + Section » toujours visible dans la barre du haut, qui y mène.
 - Accords en saisie structurée, deux accords possibles dans une même mesure.
 - Paroles : un seul bloc par morceau, collé en entier, replié ; un bouton l'ouvre.
 - Hors ligne et installation sur l'écran d'accueil.

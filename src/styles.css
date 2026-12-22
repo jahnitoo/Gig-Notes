@@ -232,7 +232,6 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 72px;
 }
 .org .lib-item {
   scroll-margin: 64px 0 84px;
@@ -495,6 +494,29 @@ h2 {
   width: 36px;
   text-align: center;
   font: 700 16px/1 var(--font-mono);
+}
+/* La barre fixe ne doit rien cacher en bas de page. */
+.app:has(.orgbar) {
+  padding-bottom: 104px;
+}
+.pill.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.add-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.add-sec h2 {
+  font-size: 20px;
+  color: var(--accent);
 }
 .quick {
   display: grid;

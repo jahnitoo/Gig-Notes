@@ -82,7 +82,7 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
       <div className="set-head">
         <h2>Accords</h2>
         <button className={`pill${organize ? " on" : ""}`} disabled={song.sections.length === 0} aria-pressed={organize} onClick={() => setOrganize(!organize)} data-testid="organize-sections">
-          Organiser
+          Modifier l’ordre
         </button>
       </div>
 
@@ -157,19 +157,22 @@ export function SongEdit({ song, onChange, sheet, onOpenSheet, onCloseSheet }: P
               <AutoText value={s.comment} onChange={(comment) => setSection(s.id, { comment })} label="Commentaire de la section" placeholder="Commentaire (facultatif)" testid="in-comment" />
             </section>
           ))}
-          <p className="hint">Ajouter une section :</p>
-          <div className="quick">
-            {QUICK.map((n) => (
-              <button key={n} className="pill" onClick={() => add(n)} data-testid={`add-${n}`}>
-                {n}
-              </button>
-            ))}
-            <button className="pill wide" onClick={() => add("")}>
-              Autre nom…
-            </button>
-          </div>
         </>
       )}
+
+      <section className="add-sec" id="ajout-section" data-testid="add-section">
+        <h2>+ Ajouter une section</h2>
+        <div className="quick">
+        {QUICK.map((n) => (
+          <button key={n} className="pill on" onClick={() => add(n)} data-testid={`add-${n}`}>
+            {n}
+          </button>
+        ))}
+        <button className="pill on wide" onClick={() => add("")}>
+          Autre nom…
+        </button>
+      </div>
+      </section>
 
       <h2>Notes</h2>
       <AutoText value={song.notes} onChange={(notes) => onChange({ notes })} label="Notes" placeholder="Tempo, tonalité, réglages, qui démarre…" testid="in-notes" />

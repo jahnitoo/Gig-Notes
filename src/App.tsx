@@ -138,16 +138,30 @@ export function App() {
       <div className="app">
         {header}
         <div className="subbar">
-          <button className="pill" onClick={back} data-testid="back">
-            {editing ? "◀ Lecture" : "◀ Morceaux"}
+          <button className="pill nav" onClick={back} data-testid="back">
+            {editing ? (
+              "◀ Retour"
+            ) : (
+              <>
+                <svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">
+                  <path d="M1 1.5h16M1 7h16M1 12.5h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                Menu
+              </>
+            )}
           </button>
           {editing ? (
-            <span className={`saved${saveError ? " bad" : ""}`} data-testid="saved">
-              {saveError ? "Non enregistré" : "Enregistré"}
-            </span>
+            <>
+              <span className={`saved${saveError ? " bad" : ""}`} data-testid="saved">
+                {saveError ? "Non enregistré" : "Enregistré"}
+              </span>
+              <button className="pill on" disabled={!!nav.sheet} onClick={() => document.getElementById("ajout-section")?.scrollIntoView({ block: "center" })} data-testid="go-add">
+                + Section
+              </button>
+            </>
           ) : (
             <button className="pill" onClick={() => push({ screen: "edit", id: song.id })} data-testid="edit">
-              Modifier
+              Modifier la grille
             </button>
           )}
         </div>
@@ -172,7 +186,7 @@ export function App() {
       <div className="set-head">
         <h2>Mes morceaux{songs.length > 0 && <small className="count"> {songs.length}</small>}</h2>
         <button className={`pill${organize ? " on" : ""}`} disabled={songs.length === 0} aria-pressed={organize} onClick={() => setOrganize(!organize)} data-testid="organize">
-          Organiser
+          Modifier l’ordre
         </button>
       </div>
       {songs.length === 0 && <p className="hint">Aucun morceau pour l’instant. Créez-en un, ou importez un fichier exporté depuis Gig Notes.</p>}

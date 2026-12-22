@@ -11,7 +11,7 @@ export function SongView({ song }: { song: Song }) {
         <h1 data-testid="title">{songTitle(song)}</h1>
         {song.artist && <p>{song.artist}</p>}
       </div>
-      {song.sections.length === 0 && <p className="hint">Pas encore de section. Touchez « Modifier » pour saisir les accords.</p>}
+      {song.sections.length === 0 && <p className="hint">Pas encore de section. Touchez « Modifier la grille » pour saisir les accords.</p>}
       {song.sections.map((s) => (
         <section key={s.id} className="sec" data-testid="section">
           <div className="sec-head">
